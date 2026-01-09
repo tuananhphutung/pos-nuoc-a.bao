@@ -1,0 +1,5 @@
+{
+  "name": "POS Restaurant Manager",
+  "description": "A high-fidelity Point of Sale (POS) interface for restaurants, featuring table management, menu ordering, and cart functionalities with a modern, responsive design.",
+  "requestFramePermissions": []
+}
