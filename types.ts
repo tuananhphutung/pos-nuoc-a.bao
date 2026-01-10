@@ -1,9 +1,11 @@
+
 export interface Product {
   id: number;
   name: string;
   desc: string;
   price: number;
   image: string;
+  category: 'food' | 'drink'; // Added category
   isBestSeller?: boolean;
   isVegetarian?: boolean;
 }
@@ -23,7 +25,7 @@ export interface Table {
   id: number;
   name: string;
   status: TableStatus;
-  zoneId: number; // Linked to Zone ID
+  zoneId: number;
 }
 
 export interface Zone {

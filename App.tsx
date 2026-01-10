@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
@@ -10,17 +11,26 @@ import { TableStatus, Product, CartItem, Zone, Table } from './types';
 function App() {
   const [zones, setZones] = useState<Zone[]>(ZONES);
   const [activeZoneId, setActiveZoneId] = useState(1);
+  const [tables, setTables] = useState<Table[]>(TABLES);
   const [activeTableId, setActiveTableId] = useState<number>(1);
+  const [searchQuery, setSearchQuery] = useState('');
   
-  // Initialize with some data for Table 1 (which is default active)
+  // Menu Filter State
+  const [menuFilter, setMenuFilter] = useState<'all' | 'food' | 'drink'>('all');
+  
+  // Initialize with some data for Table 1
   const [cartItems, setCartItems] = useState<CartItem[]>([
     { ...PRODUCTS[0], quantity: 1, note: "Ghi chú: Không hành tây" },
     { ...PRODUCTS[3], quantity: 2 },
     { ...PRODUCTS[5], quantity: 1 }
   ]);
   
+  // Modals
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [showMobileCart, setShowMobileCart] = useState(false);
+  const [isNoteModalOpen, setIsNoteModalOpen] = useState(false);
+  const [isDiscountModalOpen, setIsDiscountModalOpen] = useState(false);
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
 
   // Logic to add a new zone
   const handleAddZone = () => {
@@ -35,16 +45,25 @@ function App() {
     setActiveZoneId(newId);
   };
 
-  // Select Table and Load Demo Data
+  // Logic to add a new Table
+  const handleAddTable = () => {
+      const newId = tables.length > 0 ? Math.max(...tables.map(t => t.id)) + 1 : 1;
+      const newTable: Table = {
+          id: newId,
+          name: `Bàn mới ${newId}`,
+          status: TableStatus.EMPTY,
+          zoneId: activeZoneId
+      };
+      setTables([...tables, newTable]);
+      // Scroll to view logic would go here
+  };
+
   const handleSelectTable = (table: Table) => {
     setActiveTableId(table.id);
-    
-    // DEMO DATA LOGIC
+    // DEMO: Reset or load cart based on table status
     if (table.status === TableStatus.OCCUPIED) {
-       // Randomize items for demo effect if we switch to an occupied table
-       // In a real app, this would fetch the order from backend
+       // Mock data switching
        if (table.id === 1) {
-          // Keep original demo data for Table 1
           setCartItems([
             { ...PRODUCTS[0], quantity: 1, note: "Ghi chú: Không hành tây" },
             { ...PRODUCTS[3], quantity: 2 },
@@ -54,25 +73,37 @@ function App() {
           setCartItems([
             { ...PRODUCTS[2], quantity: 1 },
             { ...PRODUCTS[4], quantity: 1, note: "Ít sốt" },
-            { ...PRODUCTS[5], quantity: 2 }
+            { ...PRODUCTS[7], quantity: 2 }
           ]);
        }
     } else {
-      // Empty table has no items
       setCartItems([]);
     }
   };
 
-  // Logic to filter tables based on active zone
+  // Filter Tables based on Zone AND Search Query
   const filteredTables = useMemo(() => {
-    return TABLES.filter(table => table.zoneId === activeZoneId);
-  }, [activeZoneId]);
+    return tables.filter(table => {
+        const matchesZone = table.zoneId === activeZoneId;
+        const matchesSearch = table.name.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesZone && matchesSearch;
+    });
+  }, [activeZoneId, tables, searchQuery]);
 
-  // Derived state for the active zone information
+  // Filter Products based on Category AND Search Query
+  const filteredProducts = useMemo(() => {
+      return PRODUCTS.filter(product => {
+          const matchesCategory = menuFilter === 'all' || product.category === menuFilter;
+          const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                product.desc.toLowerCase().includes(searchQuery.toLowerCase());
+          return matchesCategory && matchesSearch;
+      });
+  }, [menuFilter, searchQuery]);
+
   const activeZone = zones.find(z => z.id === activeZoneId);
-  const activeTable = TABLES.find(t => t.id === activeTableId);
+  const activeTable = tables.find(t => t.id === activeTableId);
 
-  // Calculate stats for the current zone view
+  // Stats
   const emptyCount = filteredTables.filter(t => t.status === TableStatus.EMPTY).length;
   const occupiedCount = filteredTables.filter(t => t.status === TableStatus.OCCUPIED).length;
 
@@ -84,7 +115,11 @@ function App() {
       }
       return [...prev, { ...product, quantity: 1 }];
     });
-    // Show cart on mobile when adding item
+    // Auto Update Table Status to Occupied if it was empty (Visual feedback)
+    if (activeTable && activeTable.status === TableStatus.EMPTY) {
+        setTables(prev => prev.map(t => t.id === activeTableId ? {...t, status: TableStatus.OCCUPIED} : t));
+    }
+
     if (window.innerWidth < 1024) {
         setShowMobileCart(true);
     }
@@ -102,9 +137,18 @@ function App() {
     });
   };
 
+  // Cart Actions
+  const handleClearCart = () => {
+      if (window.confirm("Bạn có chắc chắn muốn xóa toàn bộ đơn hàng của bàn này?")) {
+          setCartItems([]);
+          // Reset table status to Empty if needed
+          setTables(prev => prev.map(t => t.id === activeTableId ? {...t, status: TableStatus.EMPTY} : t));
+      }
+  };
+
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background-light dark:bg-background-dark">
-      <Header />
+      <Header onSearch={setSearchQuery} searchValue={searchQuery} />
       
       <div className="flex-1 flex overflow-hidden relative">
         <Sidebar />
@@ -133,10 +177,8 @@ function App() {
               </div>
             </div>
 
-            {filteredTables.length > 0 ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
                 {filteredTables.map((table) => {
-                  // Determine selection state based on State, not just Data Status
                   const isSelected = table.id === activeTableId;
                   const isOccupied = table.status === TableStatus.OCCUPIED;
                   const isEmpty = table.status === TableStatus.EMPTY;
@@ -178,20 +220,14 @@ function App() {
                   );
                 })}
                 
-                <button className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 hover:bg-gray-50 dark:hover:bg-slate-800 hover:border-primary transition-all text-gray-400 hover:text-primary h-full min-h-[180px]">
-                  <span className="material-symbols-outlined text-4xl">add_circle</span>
+                <button 
+                    onClick={handleAddTable}
+                    className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-2xl p-4 flex flex-col items-center justify-center gap-2 hover:bg-white dark:hover:bg-slate-800 hover:border-primary transition-all text-gray-400 hover:text-primary h-full min-h-[180px] group"
+                >
+                  <span className="material-symbols-outlined text-4xl group-hover:scale-110 transition-transform">add_circle</span>
                   <span className="text-sm font-bold">Thêm bàn mới</span>
                 </button>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center justify-center py-12 text-gray-400">
-                <span className="material-symbols-outlined text-[64px] mb-4 opacity-20">table_restaurant</span>
-                <p className="text-lg font-medium">Khu vực này chưa có bàn nào</p>
-                <button className="mt-4 px-6 py-2 bg-primary text-white rounded-xl font-bold shadow-lg shadow-primary/30 hover:bg-primary-dark transition-colors">
-                  Thêm bàn ngay
-                </button>
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Menu Grid */}
@@ -203,15 +239,30 @@ function App() {
               </h1>
               <div className="flex gap-2 w-full sm:w-auto overflow-x-auto no-scrollbar">
                 <div className="flex bg-white dark:bg-surface-dark rounded-xl p-1 shadow-sm border border-gray-200 dark:border-gray-700 shrink-0">
-                  <button className="px-4 py-1.5 rounded-lg bg-primary text-white text-sm font-bold shadow-sm whitespace-nowrap">Tất cả</button>
-                  <button className="px-4 py-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800 text-sm font-medium transition-colors whitespace-nowrap">Đồ ăn</button>
-                  <button className="px-4 py-1.5 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800 text-sm font-medium transition-colors whitespace-nowrap">Đồ uống</button>
+                  <button 
+                    onClick={() => setMenuFilter('all')}
+                    className={`px-4 py-1.5 rounded-lg text-sm font-bold shadow-sm whitespace-nowrap transition-colors ${menuFilter === 'all' ? 'bg-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                  >
+                    Tất cả
+                  </button>
+                  <button 
+                    onClick={() => setMenuFilter('food')}
+                    className={`px-4 py-1.5 rounded-lg text-sm font-bold shadow-sm whitespace-nowrap transition-colors ${menuFilter === 'food' ? 'bg-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                  >
+                    Đồ ăn
+                  </button>
+                  <button 
+                    onClick={() => setMenuFilter('drink')}
+                    className={`px-4 py-1.5 rounded-lg text-sm font-bold shadow-sm whitespace-nowrap transition-colors ${menuFilter === 'drink' ? 'bg-primary text-white' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800'}`}
+                  >
+                    Đồ uống
+                  </button>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 md:gap-6 pb-20">
-              {PRODUCTS.map((product) => (
+              {filteredProducts.map((product) => (
                 <div key={product.id} onClick={() => handleAddToCart(product)} className="group bg-white dark:bg-surface-dark rounded-3xl overflow-hidden shadow-card hover:shadow-float border border-gray-200 dark:border-gray-700/50 flex flex-col cursor-pointer h-full transition-all duration-300 transform hover:-translate-y-1">
                   <div className="relative w-full aspect-[4/3] overflow-hidden bg-gray-100">
                     <div className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110" style={{ backgroundImage: `url("${product.image}")` }}></div>
@@ -246,6 +297,10 @@ function App() {
            <Cart 
               items={cartItems} 
               onUpdateQuantity={handleUpdateQuantity} 
+              onClearCart={handleClearCart}
+              onAddCustomer={() => setIsCustomerModalOpen(true)}
+              onAddDiscount={() => setIsDiscountModalOpen(true)}
+              onAddNote={() => setIsNoteModalOpen(true)}
               tableName={activeTable?.name || "Chưa chọn bàn"}
               zoneName={activeZone?.name || "---"}
             />
@@ -270,6 +325,10 @@ function App() {
                   <Cart 
                     items={cartItems} 
                     onUpdateQuantity={handleUpdateQuantity} 
+                    onClearCart={handleClearCart}
+                    onAddCustomer={() => setIsCustomerModalOpen(true)}
+                    onAddDiscount={() => setIsDiscountModalOpen(true)}
+                    onAddNote={() => setIsNoteModalOpen(true)}
                     tableName={activeTable?.name || "Chưa chọn bàn"}
                     zoneName={activeZone?.name || "---"}
                   />
@@ -281,6 +340,7 @@ function App() {
         )}
       </div>
 
+      {/* MODALS */}
       <Modal isOpen={isQrModalOpen} onClose={() => setIsQrModalOpen(false)} title={`Mã QR - ${activeTable?.name || 'Bàn'}`}>
         <div className="bg-white p-4 rounded-2xl border-2 border-primary/20 shadow-inner mb-6 w-full flex justify-center">
           <img 
@@ -299,6 +359,25 @@ function App() {
           </button>
         </div>
       </Modal>
+
+      <Modal isOpen={isNoteModalOpen} onClose={() => setIsNoteModalOpen(false)} title="Ghi chú đơn hàng">
+        <textarea className="w-full h-32 p-4 border border-gray-300 rounded-xl mb-4 focus:ring-2 focus:ring-primary focus:border-transparent outline-none" placeholder="Ví dụ: Làm nhanh, ít cay..."></textarea>
+        <button onClick={() => setIsNoteModalOpen(false)} className="w-full py-3 bg-primary text-white font-bold rounded-xl">Lưu ghi chú</button>
+      </Modal>
+
+      <Modal isOpen={isDiscountModalOpen} onClose={() => setIsDiscountModalOpen(false)} title="Mã giảm giá">
+        <input type="text" className="w-full p-4 border border-gray-300 rounded-xl mb-4 focus:ring-2 focus:ring-primary focus:border-transparent outline-none" placeholder="Nhập mã giảm giá..." />
+        <button onClick={() => setIsDiscountModalOpen(false)} className="w-full py-3 bg-primary text-white font-bold rounded-xl">Áp dụng</button>
+      </Modal>
+
+      <Modal isOpen={isCustomerModalOpen} onClose={() => setIsCustomerModalOpen(false)} title="Thông tin khách hàng">
+        <div className="space-y-4 w-full">
+            <input type="text" className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary outline-none" placeholder="Số điện thoại khách..." />
+            <input type="text" className="w-full p-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary outline-none" placeholder="Tên khách hàng..." />
+            <button onClick={() => setIsCustomerModalOpen(false)} className="w-full py-3 bg-primary text-white font-bold rounded-xl">Lưu thông tin</button>
+        </div>
+      </Modal>
+
     </div>
   );
 }

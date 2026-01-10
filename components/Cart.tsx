@@ -1,14 +1,28 @@
+
 import React from 'react';
 import { CartItem } from '../types';
 
 interface CartProps {
   items: CartItem[];
   onUpdateQuantity: (itemId: number, delta: number) => void;
+  onClearCart: () => void;
+  onAddCustomer: () => void;
+  onAddDiscount: () => void;
+  onAddNote: () => void;
   tableName: string;
   zoneName: string;
 }
 
-const Cart: React.FC<CartProps> = ({ items, onUpdateQuantity, tableName, zoneName }) => {
+const Cart: React.FC<CartProps> = ({ 
+    items, 
+    onUpdateQuantity, 
+    onClearCart,
+    onAddCustomer,
+    onAddDiscount,
+    onAddNote,
+    tableName, 
+    zoneName 
+}) => {
   const calculateTotal = () => {
     return items.reduce((total, item) => total + (item.price * item.quantity), 0);
   };
@@ -22,13 +36,21 @@ const Cart: React.FC<CartProps> = ({ items, onUpdateQuantity, tableName, zoneNam
       <div className="h-16 px-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between shrink-0 bg-gray-50/50 dark:bg-surface-dark">
         <div className="flex items-center gap-3">
           <h2 className="font-extrabold text-xl text-slate-800 dark:text-white">{tableName}</h2>
-          <span className="bg-primary/10 text-primary text-xs font-bold px-2.5 py-1 rounded-md">{zoneName}</span>
+          <span className="bg-primary/10 text-primary text-xs font-bold px-2.5 py-1 rounded-md whitespace-nowrap">{zoneName}</span>
         </div>
         <div className="flex items-center gap-1">
-          <button className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors" title="Xóa toàn bộ">
+          <button 
+            onClick={onClearCart}
+            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors" 
+            title="Xóa toàn bộ"
+          >
             <span className="material-symbols-outlined text-[22px]">delete_sweep</span>
           </button>
-          <button className="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors" title="Thêm khách hàng">
+          <button 
+            onClick={onAddCustomer}
+            className="p-2 text-gray-400 hover:text-primary hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors" 
+            title="Thêm khách hàng"
+          >
             <span className="material-symbols-outlined text-[22px]">person_add</span>
           </button>
         </div>
@@ -84,12 +106,18 @@ const Cart: React.FC<CartProps> = ({ items, onUpdateQuantity, tableName, zoneNam
 
       <div className="p-6 bg-gray-50 dark:bg-surface-dark/50 border-t border-gray-200 dark:border-gray-700 shrink-0 shadow-[0_-5px_15px_-5px_rgba(0,0,0,0.05)]">
         <div className="grid grid-cols-2 gap-3 mb-4">
-          <button className="flex items-center justify-center gap-2 py-3 px-3 bg-white dark:bg-surface-dark border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-semibold hover:border-primary hover:text-primary transition-all shadow-sm">
-            <span className="material-symbols-outlined text-[20px]">percent</span>
+          <button 
+            onClick={onAddDiscount}
+            className="flex items-center justify-center gap-2 py-3 px-3 bg-white dark:bg-surface-dark border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-semibold hover:border-primary hover:text-primary transition-all shadow-sm group"
+          >
+            <span className="material-symbols-outlined text-[20px] group-hover:scale-110 transition-transform">percent</span>
             Mã giảm giá
           </button>
-          <button className="flex items-center justify-center gap-2 py-3 px-3 bg-white dark:bg-surface-dark border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-semibold hover:border-primary hover:text-primary transition-all shadow-sm">
-            <span className="material-symbols-outlined text-[20px]">edit_note</span>
+          <button 
+            onClick={onAddNote}
+            className="flex items-center justify-center gap-2 py-3 px-3 bg-white dark:bg-surface-dark border border-gray-300 dark:border-gray-600 rounded-xl text-sm font-semibold hover:border-primary hover:text-primary transition-all shadow-sm group"
+          >
+            <span className="material-symbols-outlined text-[20px] group-hover:scale-110 transition-transform">edit_note</span>
             Ghi chú
           </button>
         </div>
